@@ -1,0 +1,35 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium-1148/chrome-linux/chrome', args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--autoplay-policy=no-user-gesture-required'] });
+const page = await browser.newPage({ viewport:{width:1280,height:720} }); page.setDefaultTimeout(120000);
+const logs=[]; page.on('console', m => { const t=m.text(); if(!/vite/.test(t) && m.type()==='error') logs.push('ERR: '+t.slice(0,220)); }); page.on('pageerror', e => logs.push('PAGEERROR: '+e.message.slice(0,300)));
+await page.goto('http://127.0.0.1:3001/', {waitUntil:'domcontentloaded', timeout:60000}); await page.waitForFunction(() => window.__ready, null, {timeout:90000});
+const snap = async (name, extra=0) => { await page.waitForTimeout(3400+extra); await page.screenshot({path:'/tmp/f_'+name+'.png', timeout:120000}); console.log('shot', name); };
+await page.evaluate(() => window.__game.lowQuality());
+await page.waitForTimeout(2500); await page.screenshot({path:'/tmp/f_menu.png'}); console.log('shot menu');
+await page.click('#howto-btn'); await page.waitForTimeout(500); await page.screenshot({path:'/tmp/f_howto.png'}); console.log('shot howto');
+await page.click('#howto-ok'); await page.waitForTimeout(300);
+await page.evaluate(() => { const g=window.__game; g.freezeAI(true); g.start('normal'); document.getElementById('intro-caption').classList.add('hidden'); g.setPlayer(2.0, 2.55, 0, 0.0); g.setGranny(2.0, 0.55, 'patrol'); g.granny().angle=0; g.granny().group.rotation.y=0; g.simulate(0.1); });
+await snap('granny');
+await page.evaluate(() => { document.getElementById('jumpscare').classList.remove('hidden'); });
+await page.waitForTimeout(800); await page.screenshot({path:'/tmp/f_jumpscare.png', timeout:120000}); console.log('shot jumpscare');
+await page.evaluate(() => { document.getElementById('jumpscare').classList.add('hidden'); });
+await page.evaluate(() => { const g=window.__game; const k=g.keyPositions()[1]; const n=g.world.nav.nearest(k.x-1.2, k.z+1.4); g.setPlayer(n.x, n.z, Math.atan2(-(k.x-n.x), -(k.z-n.z)), -0.15); g.simulate(0.3); });
+await snap('key');
+await page.evaluate(() => { const g=window.__game; const k=g.keyPositions()[2]; const n=g.world.nav.nearest(k.x+0.9, k.z+1.5); g.setPlayer(n.x, n.z, Math.atan2(-(k.x-n.x), -(k.z-n.z)), -0.12); g.simulate(0.3); });
+await snap('side');
+// real death flow
+await page.evaluate(() => { const g=window.__game; g.freezeAI(false); g.player.flashlightOn=true; g.setPlayer(2.5, 0.5, Math.PI/2, 0); g.setGranny(1.2, 0.5, 'chase'); g.simulate(0.05); g.simulate(0.7); });
+console.log('deathState', await page.evaluate(() => window.__game.state));
+await page.waitForTimeout(4200);
+console.log('deathShown', await page.evaluate(() => ({state: window.__game.state, hidden: document.getElementById('death').classList.contains('hidden')})));
+await page.screenshot({path:'/tmp/f_death.png', timeout:120000}); console.log('shot death');
+// play again -> win flow
+await page.click('#again-btn'); await page.waitForTimeout(500);
+await page.evaluate(() => { const g=window.__game; g.freezeAI(true); g.simulate(0.2); g.collectAll(); g.setPlayer(0.6, 3.0, Math.PI, 0); g.simulate(0.25); g.interact(); });
+console.log('winPre', await page.evaluate(() => ({state: window.__game.state, door: window.__game.exitDoor()})));
+await page.waitForTimeout(5200);
+await page.evaluate(() => window.__game.simulate(0.2));
+console.log('winPost', await page.evaluate(() => ({state: window.__game.state, hidden: document.getElementById('win').classList.contains('hidden'), win: document.getElementById('win-stats').textContent})));
+await page.screenshot({path:'/tmp/f_win.png', timeout:120000}); console.log('shot win');
+console.log('LOGS', logs.join('\n'));
+await browser.close();

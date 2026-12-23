@@ -1,0 +1,10 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium-1148/chrome-linux/chrome', args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport:{width:1280,height:720} }); page.setDefaultTimeout(120000);
+page.on('requestfailed', r=>console.log('REQFAIL', r.url(), r.failure()?.errorText));
+page.on('response', r=>{ if(r.status()>=400) console.log('HTTP',r.status(),r.url()); });
+await page.goto('http://127.0.0.1:3001/', {waitUntil:'domcontentloaded', timeout:60000});
+await page.waitForFunction(() => window.__ready, null, {timeout:90000});
+const out = await page.evaluate(() => { const q=s=>{const el=document.querySelector(s), r=el.getBoundingClientRect(), c=getComputedStyle(el); return {s, text:el.textContent.trim().slice(0,30), rect:[r.x,r.y,r.width,r.height].map(Math.round), color:c.color, font:c.fontFamily, size:c.fontSize, opacity:c.opacity, vis:c.visibility, display:c.display};}; return {fonts:document.fonts.status, checks:[q('.title'),q('.menu-kicker'),q('.menu-copy'),q('#start-btn'),q('.diff-btn'),q('.menu-inner'),q('#menu')], fontFaces:[...document.fonts].map(f=>({family:f.family,status:f.status}))}; });
+console.log(JSON.stringify(out,null,1));
+await browser.close();

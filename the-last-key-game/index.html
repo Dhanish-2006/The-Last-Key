@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Granny: The Last Key — A Fan-Made Horror Escape</title>
+  <meta name="description" content="A fan-made first-person horror escape game. Find three keys, unlock the front door, and do not let Granny hear you." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2307080b'/%3E%3Ccircle cx='23' cy='23' r='10' fill='none' stroke='%23c22b2b' stroke-width='5'/%3E%3Cpath d='M30 30 L50 50 M42 42 L48 36 M48 48 L54 42' stroke='%23c22b2b' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/fonts/fonts.css" />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game" aria-label="Game view"></canvas>
+
+    <!-- Atmosphere overlays -->
+    <div id="vignette" class="fx"></div>
+    <div id="grain" class="fx"></div>
+    <div id="danger" class="fx"></div>
+    <div id="hurt" class="fx"></div>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden" aria-live="off">
+      <div class="hud-top">
+        <div class="hud-keys">
+          <div class="hud-label">Keys found</div>
+          <div class="key-row">
+            <div class="key-slot" data-key="0" title="First key">
+              <svg viewBox="0 0 64 32" aria-hidden="true"><circle cx="15" cy="16" r="9" fill="none" stroke="currentColor" stroke-width="4"/><path d="M24 16h34M48 16v8M39 16v6M57 16v5" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
+            </div>
+            <div class="key-slot" data-key="1" title="Second key">
+              <svg viewBox="0 0 64 32" aria-hidden="true"><circle cx="15" cy="16" r="9" fill="none" stroke="currentColor" stroke-width="4"/><path d="M24 16h34M48 16v8M39 16v6M57 16v5" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
+            </div>
+            <div class="key-slot" data-key="2" title="Third key">
+              <svg viewBox="0 0 64 32" aria-hidden="true"><circle cx="15" cy="16" r="9" fill="none" stroke="currentColor" stroke-width="4"/><path d="M24 16h34M48 16v8M39 16v6M57 16v5" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
+            </div>
+          </div>
+          <div class="key-count"><span id="key-count">0</span><span class="dim"> / 3</span></div>
+        </div>
+
+        <div class="hud-objective">
+          <div class="hud-label">Objective</div>
+          <div id="objective-text">Unlock the front door</div>
+          <div id="key-sense" class="sense"><span class="sense-dot"></span><span id="key-sense-text">The keys are hidden in the house.</span></div>
+        </div>
+
+        <div class="hud-meta">
+          <div class="hud-label" id="difficulty-label">Level 1 · Normal</div>
+          <div class="timer" id="timer">00:00</div>
+          <button id="pause-btn" class="icon-btn" title="Pause (Esc)" aria-label="Pause">II</button>
+        </div>
+      </div>
+
+      <div id="threat" class="threat" aria-hidden="true">SHE SEES YOU</div>
+      <div id="crosshair"><span></span></div>
+      <div id="prompt" class="prompt hidden"><kbd>E</kbd><span id="prompt-text">Take key</span></div>
+      <div id="subtitle" class="subtitle"></div>
+      <div id="toast-stack" class="toast-stack"></div>
+      <div class="hud-bottom">
+        <div class="controls-hint">
+          <span><kbd>W A S D</kbd> Move</span>
+          <span><kbd>Shift</kbd> Sprint</span>
+          <span><kbd>C</kbd> Crouch</span>
+          <span><kbd>F</kbd> Flashlight</span>
+          <span><kbd>E</kbd> Interact</span>
+        </div>
+        <div class="stamina-wrap" id="stamina-wrap">
+          <div class="hud-label">Breath</div>
+          <div class="stamina"><div id="stamina-fill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main menu -->
+    <section id="menu" class="screen">
+      <div class="menu-shade"></div>
+      <div class="menu-inner">
+        <div class="menu-kicker"><span class="kicker-line"></span> A fan-made horror escape <span class="kicker-line"></span></div>
+        <h1 class="title">Granny</h1>
+        <div class="subtitle-main"><span>The</span> Last Key</div>
+        <p class="menu-copy">
+          The front door is bound by three old padlocks. The keys are somewhere in her house.
+          <em>She is somewhere in it too.</em>
+        </p>
+
+        <div class="levels" role="group" aria-label="Level">
+          <button class="level-btn active" data-level="0">Level 1 <small>The Ground Floor</small></button>
+          <button class="level-btn" data-level="1">Level 2 <small>Upstairs</small></button>
+          <button class="level-btn" data-level="2">Level 3 <small>Midnight</small></button>
+          <button class="level-btn" data-level="3">Level 4 <small>The Long Night</small></button>
+        </div>
+        <div id="level-blurb" class="level-blurb">Three keys on the ground floor. Learn the house.</div>
+
+        <div class="difficulty" role="group" aria-label="Difficulty">
+          <button class="diff-btn" data-diff="easy">Easy <small>She hears less</small></button>
+          <button class="diff-btn active" data-diff="normal">Normal <small>The intended night</small></button>
+          <button class="diff-btn" data-diff="nightmare">Nightmare <small>She is never far</small></button>
+        </div>
+
+        <div class="menu-actions">
+          <button id="start-btn" class="btn btn-primary" disabled>
+            <span id="start-label">Preparing the house…</span>
+          </button>
+          <button id="howto-btn" class="btn btn-ghost">How to play</button>
+        </div>
+        <div class="volume-row">
+          <label class="vol-label" for="music-vol">Music</label>
+          <input id="music-vol" class="vol-slider" type="range" min="0" max="100" step="1" value="60" aria-label="Music volume" />
+          <span id="music-vol-val" class="vol-val">60%</span>
+        </div>
+        <div class="load-line"><div id="load-fill"></div></div>
+        <div id="load-text" class="load-text">Loading the house…</div>
+      </div>
+      <div class="menu-side">
+        <div class="side-quote">“Come out, dear.<br/>Granny only wants to play.”</div>
+        <div class="side-mark">3:17 AM<br/><span>Somewhere off the old road</span></div>
+      </div>
+      <div class="menu-footer">
+        <span>House map: amogusstrikesback2 (CC BY 4.0)</span>
+        <span>Granny character: Yandu27 (CC BY 4.0)</span>
+        <span>Unofficial fan project · not affiliated with DVloper</span>
+      </div>
+    </section>
+
+    <!-- How to play -->
+    <section id="howto" class="screen modal hidden" role="dialog" aria-modal="true" aria-labelledby="howto-title">
+      <div class="modal-card">
+        <button class="close-x" id="howto-close" aria-label="Close">×</button>
+        <div class="menu-kicker"><span class="kicker-line"></span> Survive the night <span class="kicker-line"></span></div>
+        <h2 id="howto-title">How to play</h2>
+        <div class="howto-grid">
+          <div class="howto-col">
+            <h3>Find a way out</h3>
+            <p>Three brass keys unlock the three padlocks on the front door. Each level hides them in new rooms.</p>
+            <ul class="riddle">
+              <li><b>Level 1:</b> all three keys are on the ground floor.</li>
+              <li><b>Level 2:</b> two keys are upstairs. Use the main staircase.</li>
+              <li><b>Level 3:</b> all three keys are upstairs. She hunts on both floors.</li>
+              <li><b>Level 4:</b> two keys are upstairs, one is in the red room. She is faster.</li>
+            </ul>
+            <p>The key sense on the screen shows how close the nearest key is. Walk up to a key and press <kbd>E</kbd>. Walk to the front door with all three keys and press <kbd>E</kbd> to escape.</p>
+          </div>
+          <div class="howto-col">
+            <h3>Do not wake her</h3>
+            <p>Granny hunts by sight and sound. She hears running feet, rattling locks and dropped keys.</p>
+            <ul class="rules">
+              <li><b>Sprint</b> is fast, but loud and tiring.</li>
+              <li><b>Crouch</b> is slow and quiet. She sees a crouching target later.</li>
+              <li>Your <b>flashlight</b> helps you see, but it also helps her find you.</li>
+              <li>Break her line of sight. She searches where she last saw you.</li>
+            </ul>
+            <div class="keys-grid">
+              <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span>
+              <span><kbd>Mouse</kbd> Look</span>
+              <span><kbd>Shift</kbd> Sprint</span>
+              <span><kbd>C</kbd> Crouch</span>
+              <span><kbd>F</kbd> Flashlight</span>
+              <span><kbd>E</kbd> Interact</span>
+              <span><kbd>Esc</kbd> Pause</span>
+            </div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="howto-ok" class="btn btn-primary btn-small">I understand</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pause -->
+    <section id="pause" class="screen modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card narrow">
+        <div class="menu-kicker"><span class="kicker-line"></span> Hold your breath <span class="kicker-line"></span></div>
+        <h2>Paused</h2>
+        <p class="modal-copy">She waits for you to move again.</p>
+        <div class="pause-stats">
+          <div><span>Time</span><b id="pause-time">00:00</b></div>
+          <div><span>Keys</span><b id="pause-keys">0 / 3</b></div>
+          <div><span>Mode</span><b id="pause-diff">Normal</b></div>
+        </div>
+        <div class="volume-row">
+          <label class="vol-label" for="pause-music-vol">Music</label>
+          <input id="pause-music-vol" class="vol-slider" type="range" min="0" max="100" step="1" value="60" aria-label="Music volume" />
+          <span id="pause-music-vol-val" class="vol-val">60%</span>
+        </div>
+        <div class="modal-actions column">
+          <button id="resume-btn" class="btn btn-primary btn-small">Resume</button>
+          <button id="restart-btn" class="btn btn-ghost btn-small">Start over</button>
+          <button id="quit-btn" class="btn btn-ghost btn-small">Main menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Death / win screens -->
+    <section id="death" class="screen modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card narrow result-card death-card">
+        <div class="result-kicker">The night is hungry</div>
+        <h2>She found you</h2>
+        <p class="modal-copy" id="death-copy">The house keeps what it catches.</p>
+        <div class="result-stats" id="death-stats"></div>
+        <div class="modal-actions column">
+          <button id="retry-btn" class="btn btn-primary btn-small">Try again</button>
+          <button id="death-menu-btn" class="btn btn-ghost btn-small">Main menu</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="win" class="screen modal hidden" role="dialog" aria-modal="true">
+      <div class="modal-card narrow result-card win-card">
+        <div class="result-kicker">Dawn is still far away</div>
+        <h2>You escaped</h2>
+        <p class="modal-copy" id="win-copy">The cold air tastes like freedom. Behind you, something strikes the door.</p>
+        <div class="result-stats" id="win-stats"></div>
+        <div class="modal-actions column">
+          <button id="next-btn" class="btn btn-primary btn-small hidden">Next level</button>
+          <button id="again-btn" class="btn btn-ghost btn-small">Play again</button>
+          <button id="win-menu-btn" class="btn btn-ghost btn-small">Main menu</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Jumpscare -->
+    <div id="jumpscare" class="hidden" aria-hidden="true">
+      <div class="js-face"></div>
+      <div class="js-bat"></div>
+    </div>
+
+    <!-- Intro caption + fades -->
+    <div id="intro-caption" class="intro-caption hidden">
+      <span class="intro-time">3:17 AM</span>
+      <p>The front door is locked. Three padlocks. Three keys.</p>
+      <p>Find them before she finds you.</p>
+    </div>
+    <div id="pause-hint" class="pause-hint hidden">Click to look around</div>
+    <div id="fade" class="fx"></div>
+    <div id="flash" class="fx"></div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium-1148/chrome-linux/chrome', args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--autoplay-policy=no-user-gesture-required'] });
+const page = await browser.newPage({ viewport:{width:1280,height:720} }); page.setDefaultTimeout(120000);
+const logs=[]; page.on('pageerror', e => logs.push('PAGEERROR: '+e.message.slice(0,300)));
+await page.goto('http://127.0.0.1:3001/', {waitUntil:'domcontentloaded', timeout:60000}); await page.waitForFunction(() => window.__ready, null, {timeout:90000});
+await page.evaluate(() => window.__game.lowQuality());
+await page.evaluate(() => { const g=window.__game; g.freezeAI(true); g.start('normal'); document.getElementById('intro-caption').classList.add('hidden'); g.simulate(0.2); g.collectAll(); g.setPlayer(0.6, 3.0, Math.PI, 0); g.simulate(0.25); g.interact(); });
+console.log('pre', JSON.stringify(await page.evaluate(() => ({state: window.__game.state, door: window.__game.exitDoor()}))));
+await page.waitForTimeout(5000); await page.evaluate(() => window.__game.simulate(0.2));
+console.log('post', JSON.stringify(await page.evaluate(() => ({state: window.__game.state, hidden: document.getElementById('win').classList.contains('hidden'), win: document.getElementById('win-stats').textContent}))));
+await page.waitForTimeout(1500); await page.screenshot({path:'/tmp/f_win.png', timeout:120000}); console.log('shot win', logs.join('|'));
+await browser.close();

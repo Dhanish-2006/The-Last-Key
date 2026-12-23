@@ -1,0 +1,11 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium-1148/chrome-linux/chrome', args: ['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport:{width:1200,height:1000} });
+page.on('console', m => console.log('CONSOLE', m.type(), m.text().slice(0,300)));
+page.on('pageerror', e => console.log('PAGEERROR', e.message.slice(0,300)));
+await page.goto(process.argv[2], {waitUntil:'load', timeout:60000});
+await page.waitForFunction(() => window.__ready || window.__error, {timeout:90000});
+console.log(await page.evaluate(() => ({ready:window.__ready, err:window.__error})));
+await page.screenshot({path:process.argv[3]});
+if (process.argv[4]) console.log(JSON.stringify(await page.evaluate(process.argv[4])));
+await browser.close();

@@ -1,0 +1,13 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium-1148/chrome-linux/chrome', args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--autoplay-policy=no-user-gesture-required'] });
+const page = await browser.newPage({ viewport:{width:1280,height:720} }); page.setDefaultTimeout(120000);
+const logs=[]; page.on('console', m => { const t=m.text(); if(!/vite/.test(t) && m.type()==='error') logs.push('ERR: '+t.slice(0,220)); }); page.on('pageerror', e => logs.push('PAGEERROR: '+e.message.slice(0,300)));
+await page.goto('http://127.0.0.1:3001/', {waitUntil:'domcontentloaded', timeout:60000}); await page.waitForFunction(() => window.__ready, null, {timeout:90000});
+const shot = async (name) => { await page.waitForTimeout(3600); await page.screenshot({path:'/tmp/v_'+name+'.png', timeout:120000}); console.log('shot', name); };
+await page.evaluate(() => window.__game.lowQuality());
+await page.evaluate(() => { const g=window.__game; g.freezeAI(true); g.start('normal'); document.getElementById('intro-caption').classList.add('hidden'); g.setPlayer(2.0, 2.55, 0, 0.0); g.setGranny(2.0, 0.55, 'patrol'); g.granny().angle=0; g.granny().group.rotation.y=0; g.simulate(0.1); });
+await shot('granny');
+await page.evaluate(() => { const g=window.__game; g.freezeAI(false); g.player.flashlightOn=false; g.setPlayer(2.0, 3.5, 0, 0.02); g.setGranny(2.0, 0.2, 'chase'); g.simulate(0.35); g.freezeAI(true); });
+await shot('chase');
+console.log(logs.join('\n'));
+await browser.close();

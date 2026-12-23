@@ -1,0 +1,24 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium-1148/chrome-linux/chrome', args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--autoplay-policy=no-user-gesture-required'] });
+const page = await browser.newPage({ viewport:{width:1280,height:720} });
+page.setDefaultTimeout(120000);
+const logs=[]; page.on('console', m => { const t=m.text(); if(!/vite|Download the React/.test(t)) logs.push(m.type()+': '+t.slice(0,240)); }); page.on('pageerror', e => logs.push('PAGEERROR: '+e.message.slice(0,400)));
+const t0=Date.now();
+await page.goto('http://127.0.0.1:3001/', {waitUntil:'load', timeout:60000});
+try { await page.waitForFunction(() => window.__ready || window.__error, null, {timeout:90000}); } catch(e) { logs.push('WAIT FAILED '+e.message.slice(0,200)); }
+console.log('load ms', Date.now()-t0);
+const info0 = await page.evaluate(() => window.__game ? ({ state: window.__game.state, nav: window.__game.navInfo(), keys: window.__game.keyPositions(), tris: window.__game.world.collisionTris }) : { noGame:true });
+console.log(JSON.stringify(info0, null, 1));
+await page.evaluate(() => window.__game.lowQuality());
+await page.waitForTimeout(5000);
+await page.screenshot({path:'/tmp/game_menu.png', timeout:120000});
+console.log('menu shot done');
+await page.evaluate(() => window.__game.start('normal'));
+await page.waitForTimeout(1500);
+await page.evaluate(() => window.__game.simulate(0.5));
+await page.waitForTimeout(4000);
+await page.screenshot({path:'/tmp/game_start.png', timeout:120000});
+console.log('start shot done');
+console.log(JSON.stringify(await page.evaluate(() => ({state: window.__game.state, granny: window.__game.grannyState(), keys: window.__game.keysFound}))));
+console.log(logs.join('\n'));
+await browser.close();
